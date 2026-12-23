@@ -8,6 +8,7 @@ property :owner, String, default: 'consul'
 property :group, String, default: 'consul'
 property :config_dir, String, default: '/etc/consul/conf.d'
 property :config_dir_mode, String, default: '0755'
+property :config_mode, String, default: '0640', regex: /\A0[0-7]{3}\z/
 property :options, Hash, default: {}
 
 # @see: http://www.consul.io/docs/agent/options.html
@@ -77,7 +78,7 @@ property :leave_on_terminate, [true, false]
 property :license_path, String
 property :limits, [Hash, Mash]
 property :log_file, String
-property :log_level, String, equal_to: %w(INFO DEBUG WARN ERR)
+property :log_level, String, equal_to: %w(INFO DEBUG WARN ERR TRACE ERROR)
 property :log_rotate_duration, String
 property :log_rotate_bytes, Integer
 property :log_rotate_max_files, Integer
@@ -139,7 +140,10 @@ property :verify_incoming_https, [true, false]
 property :verify_incoming_rpc, [true, false]
 property :verify_outgoing, [true, false]
 property :verify_server_hostname, [true, false]
-property :watches, [Hash, Mash]
+property :watches, [Hash, Mash, Array]
+property :log_json, [true, false]
+property :retry_max_wan, Integer, callbacks: { 'must be nonnegative' => proc { |v| v >= 0 } }
+property :tls, Hash
 
 # Transforms the resource into a JSON format which matches the
 # Consul service's configuration format.
@@ -251,6 +255,9 @@ def params_to_json
     verify_outgoing
     verify_server_hostname
     watches
+    log_json
+    retry_max_wan
+    tls
   )
 
   for_keeps << %i(discovery_max_stale)
@@ -287,9 +294,9 @@ def params_to_json
   end
   if raw_config[:http_api_response_headers]
     Chef::Log.warn("Parameter 'http_api_response_headers' is deprecated")
-    raw_config[:http_config] = {
-      'response_headers' => raw_config[:http_api_response_headers],
-    }
+    http = raw_config[:http_config].to_h.transform_keys(&:to_s)
+    http['response_headers'] = raw_config[:http_api_response_headers].merge(http['response_headers'] || {})
+    raw_config[:http_config] = http
   end
   if raw_config[:recursor]
     Chef::Log.warn("Parameter 'recursor' is deprecated")
@@ -300,6 +307,10 @@ def params_to_json
                                existing_recursors.clone << raw_config[:recursor]
                              end
   end
+  telemetry = raw_config[:telemetry].to_h.transform_keys(&:to_s)
+  %i(statsd_address statsite_address metrics_prefix).each do |field|
+    telemetry[field.to_s] ||= raw_config[field] if raw_config[field]
+  end
   {
     statsd_addr: :statsd_address,
     statsite_addr: :statsite_address,
@@ -307,14 +318,14 @@ def params_to_json
   }.each do |field, replacement|
     next unless raw_config[field]
     Chef::Log.warn("Parameter '#{field}' is deprecated")
-    raw_config[:telemetry] ||= {}
-    raw_config[:telemetry][replacement] = raw_config[field]
+    telemetry[replacement.to_s] ||= raw_config[field]
   end
+  raw_config[:telemetry] = telemetry unless telemetry.empty?
 
   # Filter out undefined attributes and keep only those listed above
   config = raw_config.keep_if do |k, v|
     !v.nil? && for_keeps.include?(k.to_sym)
-  end.merge(options)
+  end.transform_keys(&:to_s).merge(options.transform_keys(&:to_s))
   JSON.pretty_generate(Hash[config.sort_by { |k, _| k.to_s }], quirks_mode: true)
 end
 
@@ -340,7 +351,7 @@ action :create do
   file new_resource.path do
     owner new_resource.owner
     group new_resource.group
-    mode '0640'
+    mode new_resource.config_mode
     content new_resource.params_to_json
     sensitive true
   end
