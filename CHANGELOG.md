@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.1.0](https://github.com/sous-chefs/consul/compare/v6.0.0...v6.1.0) (2026-12-23)
+
+
+### Features
+
+* manage Consul agent settings and grouped definitions ([#665](https://github.com/sous-chefs/consul/issues/665)) ([ee4a2d1](https://github.com/sous-chefs/consul/commit/ee4a2d1208a6c30d74b57bc71d24f605df8f2971))
+
 ## [6.0.0](https://github.com/sous-chefs/consul/compare/v5.7.0...v6.0.0) (2026-03-19)
 
 
