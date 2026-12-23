@@ -10,11 +10,17 @@ property :user, String, default: 'consul'
 property :group, String, default: 'consul'
 property :mode, String, default: '0640'
 property :type, String, equal_to: %w(check service checks services)
-property :parameters, Hash, default: {}
+property :parameters, [Hash, Array], default: {}
 
 def params_to_json
-  final_parameters = parameters
-  final_parameters = final_parameters.merge(name: name) if final_parameters[:name].nil?
+  if parameters.is_a?(Array)
+    raise ArgumentError, 'Expected a list of checks or services' unless %w(checks services).include?(type) && parameters.all?(Hash)
+    return JSON.pretty_generate(type => parameters)
+  end
+
+  final_parameters = parameters.transform_keys(&:to_s)
+  final_parameters['name'] ||= name
+  final_parameters = [final_parameters] if %w(checks services).include?(type)
   JSON.pretty_generate(type => final_parameters)
 end
 
@@ -26,7 +32,7 @@ action :create do
     mode '0755'
     # Prevent clobbering permissions on the directory since the intent
     # in this context is to set the permissions of the definition file
-    not_if { Dir.exist? new_resource.path }
+    not_if { ::Dir.exist?(::File.dirname(new_resource.path)) }
   end
 
   file new_resource.path do

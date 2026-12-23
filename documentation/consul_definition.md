@@ -41,3 +41,7 @@ consul_definition 'mem-util' do
   notifies :reload, 'consul_service[consul]', :delayed
 end
 ```
+
+## Configuration details
+
+Use an array of definition hashes for `checks` or `services`. Each entry supplies its own name. Single definitions accept string or symbol keys. Existing parent directory permissions are preserved.

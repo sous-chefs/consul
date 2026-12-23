@@ -30,3 +30,7 @@ consul_watch 'app-deploy' do
   notifies :reload, 'consul_service[consul]', :delayed
 end
 ```
+
+## Configuration details
+
+Set `mode` to change file permissions from `0640`. The explicit watch type takes precedence over parameters. Existing parent directory permissions are preserved.

@@ -54,3 +54,7 @@ consul_config '/etc/consul/consul.json' do
   retry_join %w(10.0.0.1 10.0.0.2 10.0.0.3)
 end
 ```
+
+## Configuration details
+
+Use `config_mode` for file permissions. The agent accepts `tls` sections, arrays of `watches`, `log_json`, TRACE and ERROR logging and nonnegative `retry_max_wan`. Explicit telemetry entries take precedence over `statsd_address`, `statsite_address` and `metrics_prefix`. Legacy response headers merge with HTTP settings. The options hash overrides agent keys regardless of key type.

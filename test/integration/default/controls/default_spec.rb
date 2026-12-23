@@ -107,3 +107,8 @@ control 'consul-systemd-01' do
     its(:stdout) { should include '9001' }
   end
 end
+
+describe json(config_file) do
+  its('log_json') { should eq false }
+  its('retry_max_wan') { should eq 0 }
+end

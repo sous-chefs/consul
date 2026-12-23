@@ -19,6 +19,8 @@ config = consul_config node['consul_test']['config_path'] do
   owner 'root'
   group 'consul'
   server true
+  log_json false
+  retry_max_wan 0
   bootstrap true
   datacenter 'FortMeade'
   data_dir '/var/lib/consul'
