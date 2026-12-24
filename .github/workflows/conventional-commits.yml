@@ -6,11 +6,11 @@ name: conventional-commits
     types:
       - opened
       - reopened
+      - edited
       - synchronize
-
-permissions:
-  pull-requests: write
 
 jobs:
   conventional-commits:
+    permissions:
+      pull-requests: read
     uses: sous-chefs/.github/.github/workflows/conventional-commits.yml@v9.0.4
