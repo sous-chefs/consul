@@ -26,6 +26,19 @@ describe 'consul_installation' do
       end
     end
 
+    it 'checks the default release archive against its matching manifest entry' do
+      chef_run
+      cache = Chef::Config[:file_cache_path]
+      manifest = File.join(cache, 'consul_1.22.5_SHA256SUMS')
+      allow(File).to receive(:readlines).and_call_original
+      allow(File).to receive(:readlines).with(manifest, chomp: true).and_return(["#{'b' * 64}  consul_1.22.5_linux_amd64.zip"])
+      expect(chef_run.remote_file(manifest).source).to eq(['https://releases.hashicorp.com/consul/1.22.5/consul_1.22.5_SHA256SUMS'])
+      archive = chef_run.remote_file(File.join(cache, 'consul_1.22.5_linux_amd64.zip'))
+      expect(archive.checksum).to eq('b' * 64)
+      expect(archive.use_etag).to be(false)
+      expect(archive.use_last_modified).to be(false)
+    end
+
     it { is_expected.to create_remote_file(File.join(Chef::Config[:file_cache_path], 'consul_1.22.5_linux_amd64.zip')) }
     it { is_expected.to create_directory('/opt/consul/1.22.5') }
     it { is_expected.to create_link('/usr/bin/consul').with(to: '/opt/consul/1.22.5/consul') }
@@ -35,11 +48,29 @@ describe 'consul_installation' do
     recipe do
       consul_installation '1.22.5' do
         install_method 'binary'
-        checksum 'abc123'
+        checksum 'A' * 64
       end
     end
 
-    it { is_expected.to create_remote_file(File.join(Chef::Config[:file_cache_path], 'consul_1.22.5_linux_amd64.zip')).with(checksum: 'abc123') }
+    it { is_expected.to create_remote_file(File.join(Chef::Config[:file_cache_path], 'consul_1.22.5_linux_amd64.zip')).with(checksum: 'a' * 64) }
+  end
+
+  context 'with a release mirror and independent manifest server' do
+    recipe do
+      consul_installation '1.22.5' do
+        install_method 'binary'
+        release_url 'https://mirror.example/consul/'
+        checksum_url 'https://checks.example/sums'
+      end
+    end
+
+    it 'uses both overrides' do
+      chef_run
+      cache = Chef::Config[:file_cache_path]
+      expect(chef_run.remote_file(File.join(cache, 'consul_1.22.5_SHA256SUMS')).source).to eq(['https://checks.example/sums'])
+      archive = chef_run.remote_file(File.join(cache, 'consul_1.22.5_linux_amd64.zip'))
+      expect(archive.source).to eq(['https://mirror.example/consul/1.22.5/consul_1.22.5_linux_amd64.zip'])
+    end
   end
 
   context 'action :remove with repository' do

@@ -120,7 +120,6 @@ The `consul_installation` resource supports two methods:
 ```ruby
 consul_installation '1.22.5' do
   install_method 'binary'
-  checksum 'abc123...'
 end
 ```
 

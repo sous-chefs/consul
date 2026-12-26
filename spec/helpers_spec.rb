@@ -37,6 +37,11 @@ describe ConsulCookbook::Helpers do
       end
     end
 
+    it 'selects the 64-bit ARM archive on native arm64' do
+      helper.node['kernel']['machine'] = 'arm64'
+      expect(helper.binary_archive_basename('1.22.5')).to eq('consul_1.22.5_linux_arm64.zip')
+    end
+
     context 'on aarch64' do
       before { helper.node['kernel']['machine'] = 'aarch64' }
 
@@ -58,6 +63,15 @@ describe ConsulCookbook::Helpers do
 
       it 'returns arm' do
         expect(helper.consul_arch).to eq 'arm'
+      end
+    end
+  end
+
+  describe '#archive_checksum' do
+    it 'rejects a missing, malformed, or ambiguous entry' do
+      [['wrongfile'], ['bad  wanted'], ["#{'a' * 64} *wanted"] * 2].each do |lines|
+        allow(File).to receive(:readlines).with('manifest', chomp: true).and_return(lines)
+        expect { helper.archive_checksum('manifest', 'wanted') }.to raise_error(ArgumentError, /one SHA256/)
       end
     end
   end
