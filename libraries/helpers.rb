@@ -17,8 +17,8 @@ module ConsulCookbook
       case node['kernel']['machine']
       when 'x86_64', 'amd64' then 'amd64'
       when /i\d86/ then '386'
+      when 'aarch64', 'arm64' then 'arm64'
       when /^arm/ then 'arm'
-      when 'aarch64' then 'arm64'
       else node['kernel']['machine']
       end
     end
@@ -62,9 +62,22 @@ module ConsulCookbook
       JSON.parse(response.body)['current_version']
     end
 
-    def binary_archive_url(version)
-      basename = "consul_#{version}_linux_#{consul_arch}.zip"
-      "https://releases.hashicorp.com/consul/#{version}/#{basename}"
+    def archive_checksum(manifest, basename)
+      matches = ::File.readlines(manifest, chomp: true).map do |line|
+        digest, filename = line.split(/\s+/, 2)
+        next unless filename && filename.delete_prefix('*') == basename
+
+        digest
+      end.compact
+      unless matches.one? && matches.first.match?(/\A[0-9a-f]{64}\z/i)
+        raise ArgumentError, "Expected one SHA256 checksum for #{basename} in #{manifest}"
+      end
+
+      matches.first.downcase
+    end
+
+    def binary_archive_url(version, release_url = 'https://releases.hashicorp.com/consul')
+      "#{release_url.chomp('/')}/#{version}/#{binary_archive_basename(version)}"
     end
 
     def binary_archive_basename(version)

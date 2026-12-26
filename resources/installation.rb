@@ -7,7 +7,9 @@ default_action :create
 
 property :version, String, name_property: true
 property :install_method, String, default: 'repository', equal_to: %w(repository binary)
-property :checksum, String
+property :checksum, String, regex: /\A[0-9a-f]{64}\z/i, coerce: :downcase.to_proc
+property :checksum_url, String
+property :release_url, String, default: 'https://releases.hashicorp.com/consul'
 property :archive_url, String
 
 include ConsulCookbook::Helpers
@@ -122,14 +124,23 @@ action_class do
 
   def install_binary
     resolved_version = resolve_binary_version(new_resource.version)
-    archive_url = new_resource.archive_url || binary_archive_url(resolved_version)
+    archive_url = new_resource.archive_url || binary_archive_url(resolved_version, new_resource.release_url)
     basename = binary_archive_basename(resolved_version)
     archive_path = ::File.join(Chef::Config[:file_cache_path], basename)
     install_dir = ::File.join('/opt/consul', resolved_version)
 
+    unless new_resource.checksum
+      manifest_name = "consul_#{resolved_version}_SHA256SUMS"
+      manifest_path = ::File.join(Chef::Config[:file_cache_path], manifest_name)
+      remote_file manifest_path do
+        source new_resource.checksum_url || "#{new_resource.release_url.chomp('/')}/#{resolved_version}/#{manifest_name}"
+      end
+    end
+
     remote_file archive_path do
       source archive_url
-      checksum new_resource.checksum if new_resource.checksum
+      use_conditional_get false
+      checksum lazy { new_resource.checksum || archive_checksum(manifest_path, basename) }
     end
 
     directory install_dir do
